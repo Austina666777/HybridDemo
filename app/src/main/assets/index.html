@@ -5,7 +5,13 @@
     <title>Simple W3</title>
     <meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
     <link rel="stylesheet" href="index.css">
-     <script src="./alipayjsbridge.js"></script>
+    <script>
+      if (navigator.userAgent.indexOf('AlipayClient') < 0) {
+        var script = document.createElement('script');
+        script.src = 'alipayjsbridge.js';
+        document.head.appendChild(script);
+      }
+    </script>
   </head>
   <body>
     <div class="page">
@@ -15,6 +21,6 @@
       </div>
     </div>
     <script src="index.js"></script>
-     <script src="event-listeners.js"></script>
+    <script src="event-listeners.js"></script>
   </body>
 </html>

@@ -1,7 +1,7 @@
 'use strict';
 
 // 模拟：客户端从前端收到调用信息
-function __SEND_CALL_MESSAGE_TO_NATIVE__(req) {
+function __MOCK_NATIVE_CALL__(req) {
   const payload = JSON.parse(req);
 
   function sendCallback(result) {
@@ -13,15 +13,9 @@ function __SEND_CALL_MESSAGE_TO_NATIVE__(req) {
   }
 
   switch (payload.name) {
-    case 'showToast':
-    case 'getDeviceInfo':
-    case 'vibrate': {
-      // 调用Native方法
-      if (window.NativeBridge) {
-        window.NativeBridge.callNativeMethod(payload.name, JSON.stringify(payload.options), payload.callbackId);
-      } else {
-        alert('Native接口不可用');
-      }
+    case 'toast': {
+      window.alert(payload.options.content);
+
       sendCallback({
         success: true
       });
@@ -36,16 +30,20 @@ function __SEND_CALL_MESSAGE_TO_NATIVE__(req) {
   }
 }
 
-!(function () {
+function __NATIVE_BRIDGE_CALL(payload) {
+  return NativeBridge.call(payload);
+}
 
-  const pendingCallbcks = new Map();
-  let nextCallbackId = 0;
+!(function (__NATIVE_CALL__) {
+
+  const pendingCallbacks = new Map();
+  let nextCallbackId = 1;
 
   // ⑦ 触发回调的函数
   function triggerCallback(callbackId, result) {
-    const callback = pendingCallbcks.get(callbackId);
+    const callback = pendingCallbacks.get(callbackId);
     if (callback) {
-      pendingCallbcks.delete(callbackId);
+      pendingCallbacks.delete(callbackId);
       callback(result);
     }
   }
@@ -65,10 +63,10 @@ function __SEND_CALL_MESSAGE_TO_NATIVE__(req) {
 
       // ③ 如果提供了回调
       // 暂存起来并分配回调 ID
-      let callbackId = undefined;
+      let callbackId = 0;
       if (typeof callback === 'function') {
-        callbackId = ++nextCallbackId;
-        pendingCallbcks.set(callbackId, callback);
+        callbackId = nextCallbackId++;
+        pendingCallbacks.set(callbackId, callback);
       }
 
       // ④ 客户端与前端通信的时候无法使用函数等 JS 特有对象
@@ -79,7 +77,7 @@ function __SEND_CALL_MESSAGE_TO_NATIVE__(req) {
         name,
         options: Object(options),
       });
-  
+
       // 设置一个超时
       // 如果客户端响应过长则回调异常
       setTimeout(function () {
@@ -88,19 +86,18 @@ function __SEND_CALL_MESSAGE_TO_NATIVE__(req) {
           errorMessage: 'timeout'
         });
       }, 10_000);
-  
-      // ⑤ 调用客户端注入到宿主环境的全局符号
-      __SEND_CALL_MESSAGE_TO_NATIVE__(payload);
-    },
 
+      // ⑤ 调用客户端注入到宿主环境的全局符号
+      __NATIVE_CALL__(payload);
+    },
 
     // 客户端通过执行 AlipayJSBridge._trigger() 即可触发回调
     _trigger: triggerCallback,
-    
+
   };
 
   // ② 将接口挂载到全局变量
   // 以便开发者可以访问
   window.AlipayJSBridge = AlipayJSBridge;
 
-})();
+})(typeof NativeBridge === 'undefined' ? __MOCK_NATIVE_CALL__ : __NATIVE_BRIDGE_CALL);

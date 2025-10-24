@@ -23,4 +23,3 @@
   }).observe(document.querySelector('.description'));
 
 })();
-

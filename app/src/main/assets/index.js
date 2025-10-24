@@ -27,9 +27,11 @@
         // 即此脚本运行在支付宝 APP 端内
         if (typeof AlipayJSBridge === 'object') {
           // 调用支付宝 APP 振动功能
-          AlipayJSBridge.call('vibrate');
-          AlipayJSBridge.call('showToast', { content: '你好', type: 'success' }, function (res) {
-            console.log('调用结束', res);
+          AlipayJSBridge.call('vibrate', function (res) {
+            console.log('vibrate 调用结束', res);
+          });
+          AlipayJSBridge.call('toast', { content: '你好', type: 'success' }, function (res) {
+            console.log('toast 调用结束', res);
           });
         }
       }

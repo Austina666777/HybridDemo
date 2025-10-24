@@ -1,37 +1,56 @@
-// #file: app/src/main/java/com/example/hybriddemo/WebAppInterface.kt
 package com.example.hybriddemo
 
 import android.content.Context
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.Toast
+import kotlinx.serialization.*
+import kotlinx.serialization.json.*
 
-// #file: app/src/main/java/com/example/hybriddemo/WebAppInterface.kt
+@Serializable
+data class JSBridgeRequest (
+    val name: String,
+    val options: JsonObject,
+    val callbackId: Int,
+)
+
 class WebAppInterface(private val context: Context, private val webView: WebView) {
 
     @JavascriptInterface
-    fun callNativeMethod(name: String, options: String, callbackId: Int) {
-        when (name) {
-            "showToast" -> {
-                showToast(options, callbackId)
+    fun call(request: String) {
+        val payload = Json.decodeFromString<JSBridgeRequest>(request)
+        val callbackId = payload.callbackId
+        when (payload.name) {
+            "toast" -> {
+                showToast(payload.options, callbackId)
             }
             "vibrate" -> {
                 vibrate(callbackId)
             }
             else -> {
-                callbackToWeb(callbackId, "{\"error\": 1, \"errorMessage\": \"unimplemented call\"}")
+                val response = buildJsonObject {
+                    put("error", 1)
+                    put("errorMessage", "unimplemented call")
+                }
+                callbackToWeb(callbackId, response.toString())
             }
         }
     }
 
-    private fun showToast(options: String, callbackId: Int) {
+    private fun showToast(options: JsonObject, callbackId: Int) {
+        val content = options.get("content")?.jsonPrimitive?.content ?: "默认消息"
         try {
-            // 解析options JSON
-            val content = parseJsonField(options, "content") ?: "默认消息"
             Toast.makeText(context, content, Toast.LENGTH_SHORT).show()
-            callbackToWeb(callbackId, "{\"success\": true}")
+            val response = buildJsonObject {
+                put("success", true)
+            }
+            callbackToWeb(callbackId, response.toString());
         } catch (e: Exception) {
-            callbackToWeb(callbackId, "{\"error\": 1, \"errorMessage\": \"JSON解析失败\"}")
+            val response = buildJsonObject {
+                put("error", 1)
+                put("errorMessage", "JSON解析失败")
+            }
+            callbackToWeb(callbackId, response.toString())
         }
     }
 
@@ -44,25 +63,26 @@ class WebAppInterface(private val context: Context, private val webView: WebView
                 @Suppress("DEPRECATION")
                 vibrator.vibrate(200)
             }
-            callbackToWeb(callbackId, "{\"success\": true}")
+            val response = buildJsonObject {
+                put("success", true)
+            }
+            callbackToWeb(callbackId, response.toString())
         } catch (e: Exception) {
-            callbackToWeb(callbackId, "{\"error\": 1, \"errorMessage\": \"振动功能异常\"}")
+            val response = buildJsonObject {
+                put("error", 1)
+                put("errorMessage", "振动功能异常")
+            }
+            callbackToWeb(callbackId, response.toString())
         }
     }
 
-    private fun parseJsonField(json: String, field: String): String? {
-        return try {
-            val jsonObject = org.json.JSONObject(json)
-            jsonObject.getString(field)
-        } catch (e: Exception) {
-            null
-        }
-    }
     private fun callbackToWeb(callbackId: Int, result: String) {
-        val jsCode = "AlipayJSBridge._trigger($callbackId, $result);"
-        if (context is MainActivity) {
-            context.runOnUiThread {
-                webView.evaluateJavascript(jsCode, null)
+        if (callbackId > 0) {
+            val jsCode = "AlipayJSBridge._trigger($callbackId, $result)"
+            if (context is MainActivity) {
+                context.runOnUiThread {
+                    webView.evaluateJavascript(jsCode, null)
+                }
             }
         }
     }

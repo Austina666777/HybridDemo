@@ -24,7 +24,6 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(WebAppInterface(this@MainActivity, webView), "NativeBridge")
 
         // 加载本地HTML文件
-//        webView.loadUrl("file:///android_asset/demo.html")
         webView.loadUrl("file:///android_asset/index.html")
     }
 
